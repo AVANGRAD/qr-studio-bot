@@ -78,6 +78,15 @@ def test_prepare_photo_normalizes_to_jpeg() -> None:
         assert max(result.size) <= 1600
 
 
+def test_prepare_photo_rejects_decompression_bomb() -> None:
+    # 35 Мп > порога ошибки Pillow (2 × 16 Мп с нашим сторожевым лимитом).
+    image = Image.new("RGB", (7000, 5000), (1, 2, 3))
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    with pytest.raises(Image.DecompressionBombError):
+        prepare_uploaded_photo(buffer.getvalue())
+
+
 def test_caption_marks_photo_mode() -> None:
     draft = Draft(content="https://example.com", photo_bytes=b"jpeg")
     assert "Фон: фото" in caption(draft)

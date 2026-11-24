@@ -17,6 +17,12 @@ from bot.miniapp import catalog, preview_bytes, setup, thumb_bytes, validate_ini
 from bot.services import Draft, RateLimiter, webapp_url
 
 
+class _FakeRequest:
+    def __init__(self, headers: dict[str, str], remote: str | None = "127.0.0.1") -> None:
+        self.headers = headers
+        self.remote = remote
+
+
 def test_catalog_counts() -> None:
     data = catalog()
     assert sum(len(group["items"]) for group in data["shapes"]) == 52
@@ -155,6 +161,17 @@ async def test_preview_endpoint_rate_limits(monkeypatch) -> None:
         assert second.status == 429
     finally:
         await client.close()
+
+
+def test_client_ip_uses_rightmost_forwarded_for() -> None:
+    request = _FakeRequest({"X-Forwarded-For": "1.1.1.1, 2.2.2.2"})
+    assert miniapp._client_ip(request) == "2.2.2.2"
+
+    request = _FakeRequest({"X-Forwarded-For": "spoofed-only"})
+    assert miniapp._client_ip(request) == "spoofed-only"
+
+    request = _FakeRequest({}, remote=None)
+    assert miniapp._client_ip(request) == "unknown"
 
 
 @pytest.mark.asyncio

@@ -102,7 +102,7 @@ async def run_webhook(
         raise RuntimeError("WEBHOOK_SECRET is empty")
     path = settings.webhook_path
     webhook_url = settings.webhook_base_url + path
-    app = web.Application()
+    app = web.Application(client_max_size=1_048_576)
     app.router.add_get("/", health)
     app.router.add_get("/healthz", health)
     setup_miniapp(app, bot=bot, dispatcher=dp)

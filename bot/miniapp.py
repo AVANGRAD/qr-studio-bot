@@ -200,7 +200,9 @@ async def thumb_handler(request: web.Request) -> web.Response:
 def _client_ip(request: web.Request) -> str:
     forwarded = request.headers.get("X-Forwarded-For", "")
     if forwarded:
-        return forwarded.split(",", 1)[0].strip()
+        # Render (доверенный прокси) добавляет адрес клиента в конец X-Forwarded-For.
+        # Берём правую часть, чтобы подделанное левое значение не обходило лимиты.
+        return forwarded.split(",")[-1].strip() or (request.remote or "unknown")
     return request.remote or "unknown"
 
 

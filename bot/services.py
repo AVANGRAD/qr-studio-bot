@@ -22,6 +22,9 @@ from qrstudio.render import RenderOptions, RenderResult, render, render_svg
 from .i18n import current_lang, display_name, mode_name, t, warning_text
 
 MAX_CONTENT = 1200
+# Защита от decompression bomb: изображения с огромным заявленным разрешении
+# не должны отнимать память при открытии/сокращении.
+Image.MAX_IMAGE_PIXELS = 16_000_000
 logger = logging.getLogger(__name__)
 
 
