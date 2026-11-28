@@ -135,6 +135,15 @@ class AnalyticsMiddleware(BaseMiddleware):
         if isinstance(event, Update):
             user = data.get("event_from_user")
             if isinstance(user, User):
+                chat_type = None
+                message = event.message
+                if message is not None:
+                    chat_type = getattr(message.chat, "type", None)
+                callback = event.callback_query
+                if chat_type is None and callback is not None and callback.message is not None:
+                    chat_type = getattr(callback.message.chat, "type", None)
+                if chat_type != "private":
+                    return await handler(event, data)
                 self.analytics.schedule_update(user, event_from_update(event))
         return await handler(event, data)
 
