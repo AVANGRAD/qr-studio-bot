@@ -30,6 +30,12 @@ EMBLEMS: dict[str, Emblem] = {
     "shield": Emblem("shield", "Щит", "shield", (55, 71, 79, 255)),
     "music_note": Emblem("music_note", "Нота", "music_note", (123, 31, 162, 255)),
     "anchor": Emblem("anchor", "Якорь", "anchor", (21, 101, 192, 255)),
+    "sun": Emblem("sun", "Солнце", "sun", (245, 158, 11, 255)),
+    "butterfly": Emblem("butterfly", "Бабочка", "butterfly", (168, 85, 247, 255)),
+    "snowflake": Emblem("snowflake", "Снежинка", "snowflake", (56, 150, 200, 255)),
+    "drop": Emblem("drop", "Капля", "drop", (13, 148, 136, 255)),
+    "mushroom": Emblem("mushroom", "Гриб", "mushroom", (180, 70, 50, 255)),
+    "rainbow": Emblem("rainbow", "Радуга", "rainbow", (240, 110, 80, 255)),
 }
 
 

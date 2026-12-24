@@ -25,11 +25,11 @@ class _FakeRequest:
 
 def test_catalog_counts() -> None:
     data = catalog()
-    assert sum(len(group["items"]) for group in data["shapes"]) == 52
-    assert len(data["modules"]) == 24
-    assert len(data["eyes"]) == 14
-    assert len(data["palettes"]) == 19
-    assert len(data["presets"]) == 25
+    assert sum(len(group["items"]) for group in data["shapes"]) == 68
+    assert len(data["modules"]) == 32
+    assert len(data["eyes"]) == 20
+    assert len(data["palettes"]) == 27
+    assert len(data["presets"]) == 35
     assert data["sizes"] == [512, 1024, 2048]
 
 

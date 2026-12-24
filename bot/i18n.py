@@ -106,6 +106,22 @@ SHAPE_NAMES = {
     "pumpkin": ("Тыква", "Pumpkin"),
     "anchor": ("Якорь", "Anchor"),
     "music_note": ("Нота", "Music note"),
+    "elephant": ("Слон", "Elephant"),
+    "duck": ("Утка", "Duck"),
+    "snail": ("Улитка", "Snail"),
+    "dog": ("Собака", "Dog"),
+    "hedgehog": ("Ёж", "Hedgehog"),
+    "deer": ("Олень", "Deer"),
+    "shark": ("Акула", "Shark"),
+    "koala": ("Коала", "Koala"),
+    "mushroom": ("Гриб", "Mushroom"),
+    "rainbow": ("Радуга", "Rainbow"),
+    "acorn": ("Жёлудь", "Acorn"),
+    "mountain": ("Гора", "Mountain"),
+    "shell": ("Ракушка", "Shell"),
+    "tulip": ("Тюльпан", "Tulip"),
+    "sprout": ("Росток", "Sprout"),
+    "volcano": ("Вулкан", "Volcano"),
 }
 
 MODULE_NAMES = {
@@ -133,6 +149,14 @@ MODULE_NAMES = {
     "spark": ("Искра", "Spark"),
     "plus": ("Плюс", "Plus"),
     "brick": ("Кирпичик", "Brick"),
+    "snowflake": ("Снежинка", "Snowflake"),
+    "crescent": ("Полумесяц", "Crescent"),
+    "cloud": ("Облачко", "Cloud"),
+    "teardrop": ("Капля", "Teardrop"),
+    "bolt": ("Молния", "Lightning bolt"),
+    "pebble": ("Галька", "Pebble"),
+    "arrow": ("Стрелка", "Arrow"),
+    "crown": ("Корона", "Crown"),
 }
 
 EYE_NAMES = {
@@ -150,6 +174,12 @@ EYE_NAMES = {
     "octagon": ("Восьмиугольник", "Octagon"),
     "spark": ("Искра", "Spark"),
     "heart": ("Сердце", "Heart"),
+    "teardrop": ("Капля", "Teardrop"),
+    "crescent": ("Полумесяц", "Crescent"),
+    "cloud": ("Облачко", "Cloud"),
+    "bolt": ("Молния", "Lightning bolt"),
+    "squircle": ("Суперэллипс", "Squircle"),
+    "blob": ("Волнистый овал", "Blob"),
 }
 
 PALETTE_NAMES = {
@@ -172,6 +202,14 @@ PALETTE_NAMES = {
     "ocean": ("Океан", "Ocean"),
     "sunset": ("Закат", "Sunset"),
     "midnight": ("Полночь", "Midnight"),
+    "terracotta": ("Терракота", "Terracotta"),
+    "lavender": ("Лаванда", "Lavender"),
+    "matcha": ("Матча", "Matcha"),
+    "coffee": ("Кофе", "Coffee"),
+    "frost": ("Мороз", "Frost"),
+    "autumn": ("Осень", "Autumn"),
+    "spring": ("Весна", "Spring"),
+    "graphite": ("Графит", "Graphite"),
 }
 
 PRESET_NAMES = {
@@ -200,6 +238,16 @@ PRESET_NAMES = {
     "retro": ("Ретро", "Retro"),
     "royal": ("Королевский", "Royal"),
     "sailor": ("Морской", "Nautical"),
+    "safari": ("Сафари", "Safari"),
+    "duck_lake": ("Утиная заводь", "Duck lake"),
+    "forest_glade": ("Лесная поляна", "Forest glade"),
+    "rainbow_sky": ("Радуга в небе", "Rainbow sky"),
+    "deep_sea": ("Морская глубина", "Deep sea"),
+    "mountain_air": ("Горный воздух", "Mountain air"),
+    "spring_garden": ("Весенний сад", "Spring garden"),
+    "hedgehog_home": ("Ёжик", "Hedgehog"),
+    "volcano": ("Вулкан", "Volcano"),
+    "koala": ("Коала", "Koala"),
 }
 
 EMBLEM_NAMES = {
@@ -215,6 +263,12 @@ EMBLEM_NAMES = {
     "shield": ("Щит", "Shield"),
     "music_note": ("Нота", "Music note"),
     "anchor": ("Якорь", "Anchor"),
+    "sun": ("Солнце", "Sun"),
+    "butterfly": ("Бабочка", "Butterfly"),
+    "snowflake": ("Снежинка", "Snowflake"),
+    "drop": ("Капля", "Drop"),
+    "mushroom": ("Гриб", "Mushroom"),
+    "rainbow": ("Радуга", "Rainbow"),
 }
 
 CATEGORY_NAMES = {

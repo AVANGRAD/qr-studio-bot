@@ -37,6 +37,12 @@ EYE_STYLES: dict[str, EyeStyle] = {
     "octagon": EyeStyle("octagon", "Восьмиугольник"),
     "spark": EyeStyle("spark", "Искра"),
     "heart": EyeStyle("heart", "Сердце"),
+    "teardrop": EyeStyle("teardrop", "Капля"),
+    "crescent": EyeStyle("crescent", "Полумесяц"),
+    "cloud": EyeStyle("cloud", "Облачко"),
+    "bolt": EyeStyle("bolt", "Молния"),
+    "squircle": EyeStyle("squircle", "Суперэллипс"),
+    "blob": EyeStyle("blob", "Волнистый овал"),
 }
 
 
@@ -108,6 +114,67 @@ def _shape(d: ImageDraw.ImageDraw, style: str, cx: float, cy: float, radius: flo
         d.polygon(_polygon(star_points(cx, cy, radius, radius * 0.34, points=4)), fill=fill)
     elif style == "heart":
         d.polygon(_polygon(heart_points(cx, cy, radius * 0.96)), fill=fill)
+    elif style == "teardrop":
+        pts: list[Point] = []
+        steps = 16
+        for i in range(steps + 1):
+            u = i / steps
+            half = radius * (math.sin(math.pi * u**1.35) ** 0.9)
+            pts.append((cx + half, cy - radius + 2 * radius * u))
+        for i in range(steps, -1, -1):
+            u = i / steps
+            half = radius * (math.sin(math.pi * u**1.35) ** 0.9)
+            pts.append((cx - half, cy - radius + 2 * radius * u))
+        d.polygon(_polygon(pts), fill=fill)
+    elif style == "crescent":
+        d.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=fill)
+        if fill:
+            cut = radius * 0.82
+            d.ellipse((cx - cut + radius * 0.42, cy - cut, cx + cut + radius * 0.42, cy + cut), fill=0)
+    elif style == "cloud":
+        d.rounded_rectangle(
+            (cx - radius, cy - radius * 0.1, cx + radius, cy + radius * 0.85),
+            radius=radius * 0.3,
+            fill=fill,
+        )
+        d.ellipse((cx - radius * 0.55, cy - radius * 0.45, cx + radius * 0.55, cy + radius * 0.65), fill=fill)
+        d.ellipse((cx - radius * 0.95, cy - radius * 0.05, cx - radius * 0.1, cy + radius * 0.8), fill=fill)
+        d.ellipse((cx + radius * 0.15, cy - radius * 0.2, cx + radius, cy + radius * 0.65), fill=fill)
+    elif style == "bolt":
+        d.polygon(
+            _polygon(
+                [
+                    (cx + radius * 0.25, cy - radius),
+                    (cx - radius * 0.4, cy + radius * 0.2),
+                    (cx - radius * 0.02, cy + radius * 0.2),
+                    (cx - radius * 0.2, cy + radius),
+                    (cx + radius * 0.5, cy - radius * 0.15),
+                    (cx + radius * 0.08, cy - radius * 0.15),
+                ]
+            ),
+            fill=fill,
+        )
+    elif style == "squircle":
+        pts = []
+        for i in range(48):
+            angle = 2 * math.pi * i / 48
+            c, sn = math.cos(angle), math.sin(angle)
+            pts.append(
+                (
+                    cx + math.copysign(abs(c) ** 0.55, c) * radius,
+                    cy + math.copysign(abs(sn) ** 0.55, sn) * radius,
+                )
+            )
+        d.polygon(_polygon(pts), fill=fill)
+    elif style == "blob":
+        pts = [
+            (
+                cx + radius * (0.86 + 0.14 * math.sin(3 * (2 * math.pi * i / 48) + 1.2)) * math.cos(2 * math.pi * i / 48),
+                cy + radius * (0.86 + 0.14 * math.sin(3 * (2 * math.pi * i / 48) + 1.2)) * math.sin(2 * math.pi * i / 48),
+            )
+            for i in range(48)
+        ]
+        d.polygon(_polygon(pts), fill=fill)
     else:
         d.rectangle((cx - radius, cy - radius, cx + radius, cy + radius), fill=fill)
 
@@ -127,7 +194,7 @@ def _shape_variant(d: ImageDraw.ImageDraw, style: str, cx: float, cy: float, rad
         _shape(d, style, cx, cy, radius * scale, fill)
 
 
-UNSAFE_EYE_STYLES = {"leaf", "star", "cat_eye", "hexagon", "heart"}
+UNSAFE_EYE_STYLES = {"leaf", "star", "cat_eye", "hexagon", "heart", "teardrop", "crescent", "cloud", "bolt", "blob"}
 
 
 @lru_cache(maxsize=512)

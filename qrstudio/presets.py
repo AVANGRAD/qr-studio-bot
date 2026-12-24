@@ -110,6 +110,38 @@ PALETTES: dict[str, Palette] = {
         "midnight", "Полночь", "#11142E", "#F1F4FF", "#5C6BC0",
         Gradient(((92, 107, 192, 255), (17, 20, 46, 255)), angle=45), "#C5CAE9",
     ),
+    "terracotta": Palette(
+        "terracotta", "Терракота", "#7A2E1F", "#FFF6F1", "#E2725B",
+        Gradient(((226, 114, 91, 255), (150, 52, 32, 255)), angle=30), "#F5C6B8",
+    ),
+    "lavender": Palette(
+        "lavender", "Лаванда", "#41306B", "#F7F3FF", "#9575CD",
+        Gradient(((149, 117, 205, 255), (79, 58, 140, 255)), angle=40), "#D1C4E9",
+    ),
+    "matcha": Palette(
+        "matcha", "Матча", "#2E4A22", "#F6FBEF", "#7CB342",
+        Gradient(((139, 195, 74, 255), (74, 110, 52, 255)), angle=35), "#C5E1A5",
+    ),
+    "coffee": Palette(
+        "coffee", "Кофе", "#2B1A12", "#FBF3EC", "#8D6E63",
+        Gradient(((141, 110, 99, 255), (62, 39, 27, 255)), angle=30), "#D7CCC8",
+    ),
+    "frost": Palette(
+        "frost", "Мороз", "#14424F", "#F0FAFF", "#4FC3F7",
+        Gradient(((79, 195, 247, 255), (21, 101, 121, 255)), angle=35), "#B3E5FC",
+    ),
+    "autumn": Palette(
+        "autumn", "Осень", "#4E2408", "#FFF8EE", "#FB8C00",
+        Gradient(((244, 143, 50, 255), (230, 81, 0, 255), (141, 60, 10, 255)), angle=25), "#FFE0B2",
+    ),
+    "spring": Palette(
+        "spring", "Весна", "#205B3A", "#F2FBF4", "#66BB6A",
+        Gradient(((102, 187, 106, 255), (33, 105, 58, 255)), angle=35), "#C8E6C9",
+    ),
+    "graphite": Palette(
+        "graphite", "Графит", "#15181D", "#F4F5F7", "#78909C",
+        Gradient(((120, 144, 156, 255), (38, 50, 56, 255)), angle=45), "#CFD8DC",
+    ),
 }
 
 
@@ -139,6 +171,16 @@ PRESETS: dict[str, Preset] = {
     "retro": Preset("retro", "Ретро", "speech_bubble", "brick", "square", "sunset", tags=("ретро", "контраст")),
     "royal": Preset("royal", "Королевский", "crown", "plus", "octagon", "purple", tags=("статус", "премиум")),
     "sailor": Preset("sailor", "Морской", "anchor", "arch", "capsule", "ocean", tags=("море", "путешествие")),
+    "safari": Preset("safari", "Сафари", "elephant", "paw", "circle", "terracotta", tags=("животные", "сафари")),
+    "duck_lake": Preset("duck_lake", "Утиная заводь", "duck", "wave", "teardrop", "frost", tags=("животные", "вода")),
+    "forest_glade": Preset("forest_glade", "Лесная поляна", "mushroom", "pebble", "leaf", "matcha", tags=("природа", "лес")),
+    "rainbow_sky": Preset("rainbow_sky", "Радуга в небе", "rainbow", "cloud", "cloud", "spring", tags=("небо", "радость")),
+    "deep_sea": Preset("deep_sea", "Морская глубина", "shark", "wave", "teardrop", "ocean", tags=("море", "хищник")),
+    "mountain_air": Preset("mountain_air", "Горный воздух", "mountain", "bolt", "squircle", "frost", tags=("горы", "свежесть")),
+    "spring_garden": Preset("spring_garden", "Весенний сад", "tulip", "flower", "flower", "lavender", tags=("цветы", "весна")),
+    "hedgehog_home": Preset("hedgehog_home", "Ёжик", "hedgehog", "pebble", "circle", "coffee", tags=("животные", "уют")),
+    "volcano": Preset("volcano", "Вулкан", "volcano", "bolt", "bolt", "autumn", tags=("сила", "огонь")),
+    "koala": Preset("koala", "Коала", "koala", "dot", "circle", "lavender", tags=("животные", "милый")),
 }
 
 

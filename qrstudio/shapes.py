@@ -43,6 +43,14 @@ MODULE_STYLES: dict[str, ModuleStyle] = {
     "spark": ModuleStyle("spark", "Искра", 0.05),
     "plus": ModuleStyle("plus", "Плюс", 0.05),
     "brick": ModuleStyle("brick", "Кирпичик", 0.03, variants=2),
+    "snowflake": ModuleStyle("snowflake", "Снежинка", 0.04),
+    "crescent": ModuleStyle("crescent", "Полумесяц", 0.06),
+    "cloud": ModuleStyle("cloud", "Облачко", 0.04),
+    "teardrop": ModuleStyle("teardrop", "Капля", 0.06),
+    "bolt": ModuleStyle("bolt", "Молния", 0.08),
+    "pebble": ModuleStyle("pebble", "Галька", 0.06),
+    "arrow": ModuleStyle("arrow", "Стрелка", 0.06),
+    "crown": ModuleStyle("crown", "Корона", 0.04),
 }
 
 
@@ -202,6 +210,108 @@ def _draw_brick(d: ImageDraw.ImageDraw, x: float, y: float, c: float, variant: i
     d.rounded_rectangle((x + offset, y + c * 0.28, x + offset + width, y + c * 0.72), radius=c * 0.08, fill=255)
 
 
+def _draw_snowflake(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    cx, cy = x + c / 2, y + c / 2
+    r = c * 0.46
+    width = max(2, round(c * 0.11))
+    for k in range(3):
+        angle = -math.pi / 2 + k * math.pi / 3
+        dx, dy = math.cos(angle), math.sin(angle)
+        d.line([(cx - dx * r, cy - dy * r), (cx + dx * r, cy + dy * r)], fill=255, width=width)
+    branch_width = max(1, round(c * 0.07))
+    for k in range(6):
+        angle = -math.pi / 2 + k * math.pi / 3
+        dx, dy = math.cos(angle), math.sin(angle)
+        for t, length in ((0.55, 0.28), (0.78, 0.2)):
+            bx, by = cx + dx * r * t, cy + dy * r * t
+            for side in (-1, 1):
+                branch = angle + side * math.radians(50)
+                ex, ey = bx + math.cos(branch) * r * length, by + math.sin(branch) * r * length
+                d.line([(bx, by), (ex, ey)], fill=255, width=branch_width)
+
+
+def _draw_crescent(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    inset = c * 0.06
+    cx, cy = x + c / 2, y + c / 2
+    r = (c - inset * 2) / 2
+    d.ellipse((x + inset, y + inset, x + c - inset, y + c - inset), fill=255)
+    cut_r = r * 0.5
+    cut_cx = cx + r * 0.55
+    d.ellipse((cut_cx - cut_r, cy - cut_r, cut_cx + cut_r, cy + cut_r), fill=0)
+
+
+def _draw_cloud(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    d.rounded_rectangle((x + c * 0.1, y + c * 0.48, x + c * 0.9, y + c * 0.86), radius=c * 0.1, fill=255)
+    for left, top, size in ((0.13, 0.3, 0.32), (0.32, 0.18, 0.44), (0.54, 0.28, 0.36)):
+        d.ellipse((x + c * left, y + c * top, x + c * (left + size), y + c * (top + size)), fill=255)
+
+
+def teardrop_points(cx: float, top: float, half_width: float, height: float, steps: int = 40) -> list[Point]:
+    def half_at(t: float) -> float:
+        split = 0.45
+        if t < split:
+            return half_width * math.sin(math.pi / 2 * (t / split)) ** 1.5
+        u = (t - split) / (1 - split)
+        return half_width * math.sqrt(max(0.0, 1 - u * u))
+
+    pts: list[Point] = []
+    for i in range(steps + 1):
+        t = i / steps
+        pts.append((cx + half_at(t), top + height * t))
+    for i in range(steps, -1, -1):
+        t = i / steps
+        pts.append((cx - half_at(t), top + height * t))
+    return pts
+
+
+def _draw_teardrop(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    inset = c * 0.06
+    size = c - inset * 2
+    pts = teardrop_points(x + c / 2, y + inset, size * 0.42, size)
+    d.polygon(_polygon(pts), fill=255)
+
+
+def _draw_bolt(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    frac = [(0.56, 0.06), (0.3, 0.5), (0.47, 0.5), (0.38, 0.94), (0.72, 0.44), (0.54, 0.44)]
+    d.polygon(_polygon([(x + c * fx, y + c * fy) for fx, fy in frac]), fill=255)
+
+
+def _draw_pebble(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    inset = c * 0.06
+    d.ellipse((x + inset, y + c * 0.27, x + c - inset, y + c * 0.73), fill=255)
+
+
+def _draw_arrow(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    frac = [
+        (0.06, 0.38),
+        (0.58, 0.38),
+        (0.58, 0.15),
+        (0.94, 0.5),
+        (0.58, 0.85),
+        (0.58, 0.62),
+        (0.06, 0.62),
+    ]
+    d.polygon(_polygon([(x + c * fx, y + c * fy) for fx, fy in frac]), fill=255)
+
+
+def _draw_crown(d: ImageDraw.ImageDraw, x: float, y: float, c: float) -> None:
+    x0, x1 = x + c * 0.07, x + c * 0.93
+    base_top = y + c * 0.6
+    d.rectangle((x0, base_top, x1, y + c * 0.9), fill=255)
+    teeth = [
+        (x0, base_top),
+        (x0, y + c * 0.52),
+        (x + c * 0.22, y + c * 0.22),
+        (x + c * 0.36, y + c * 0.5),
+        (x + c * 0.5, y + c * 0.18),
+        (x + c * 0.64, y + c * 0.5),
+        (x + c * 0.78, y + c * 0.22),
+        (x1, y + c * 0.52),
+        (x1, base_top),
+    ]
+    d.polygon(_polygon(teeth), fill=255)
+
+
 def draw_module(d: ImageDraw.ImageDraw, style: str, x: float, y: float, c: float, variant: int = 0) -> None:
     inset = MODULE_STYLES.get(style, MODULE_STYLES["square"]).inset * c
     x0, y0, x1, y1 = x + inset, y + inset, x + c - inset, y + c - inset
@@ -262,6 +372,22 @@ def draw_module(d: ImageDraw.ImageDraw, style: str, x: float, y: float, c: float
         _draw_plus(d, x, y, c)
     elif style == "brick":
         _draw_brick(d, x, y, c, variant)
+    elif style == "snowflake":
+        _draw_snowflake(d, x, y, c)
+    elif style == "crescent":
+        _draw_crescent(d, x, y, c)
+    elif style == "cloud":
+        _draw_cloud(d, x, y, c)
+    elif style == "teardrop":
+        _draw_teardrop(d, x, y, c)
+    elif style == "bolt":
+        _draw_bolt(d, x, y, c)
+    elif style == "pebble":
+        _draw_pebble(d, x, y, c)
+    elif style == "arrow":
+        _draw_arrow(d, x, y, c)
+    elif style == "crown":
+        _draw_crown(d, x, y, c)
     else:
         d.rectangle((x0, y0, x1, y1), fill=255)
 
