@@ -145,3 +145,57 @@ def test_emblem_logos_render() -> None:
         logo = emblem_image(key, 256)
         result = render(RenderOptions(content="https://example.com", logo=logo, logo_mode="badge", size=512))
         assert result.image.size == (512, 512), key
+
+
+def test_figure_mode_modules_form_shape() -> None:
+    result = render(
+        RenderOptions(
+            content="https://example.com/qr-studio",
+            shape="bunny",
+            module_style="dot",
+            eye_style="circle",
+            palette="blue",
+            size=512,
+            silhouette=True,
+            transparent=True,
+        )
+    )
+    assert result.masked is True
+    assert not result.fallback
+    alpha = result.image.getchannel("A")
+    # corners of the canvas are outside the bunny (transparent), head center is not
+    assert alpha.getpixel((8, 8)) == 0
+    assert alpha.getpixel((256, 300)) > 0
+
+
+def test_figure_mode_falls_back_when_shape_cannot_hold_qr() -> None:
+    result = render(
+        RenderOptions(
+            content="https://example.com/qr-studio",
+            shape="wave",
+            module_style="dot",
+            eye_style="circle",
+            palette="blue",
+            size=512,
+            silhouette=True,
+        )
+    )
+    assert result.masked is False
+    assert result.fallback is True
+
+
+def test_figure_svg_has_pads_and_no_clip() -> None:
+    payload = render_svg(
+        RenderOptions(
+            content="https://example.com/qr-studio",
+            shape="bunny",
+            module_style="dot",
+            eye_style="circle",
+            palette="blue",
+            size=512,
+            silhouette=True,
+        )
+    )
+    ET.fromstring(payload)
+    assert "shapeClip" not in payload
+    assert payload.count("rx=") >= 3

@@ -298,10 +298,10 @@ def _bear(d, s: int) -> None:
     _circle(d, s * 0.81, s * 0.18, s * 0.06, 0)
     _circle(d, s * 0.36, s * 0.46, s * 0.038, 0)
     _circle(d, s * 0.64, s * 0.46, s * 0.038, 0)
-    _ellipse(d, (s * 0.31, s * 0.60, s * 0.69, s * 0.86), 0)
-    _ellipse(d, (s * 0.43, s * 0.63, s * 0.57, s * 0.74))
-    d.arc((s * 0.41, s * 0.70, s * 0.59, s * 0.84), 20, 160, fill=0, width=max(2, round(s * 0.03)))
-    d.arc((s * 0.41, s * 0.70, s * 0.59, s * 0.84), 20, 160, fill=255, width=max(2, round(s * 0.018)))
+    _ellipse(d, (s * 0.36, s * 0.66, s * 0.64, s * 0.84), 0)
+    _ellipse(d, (s * 0.44, s * 0.67, s * 0.56, s * 0.75))
+    d.arc((s * 0.44, s * 0.72, s * 0.56, s * 0.82), 20, 160, fill=0, width=max(2, round(s * 0.03)))
+    d.arc((s * 0.44, s * 0.72, s * 0.56, s * 0.82), 20, 160, fill=255, width=max(2, round(s * 0.018)))
 
 
 def _bunny(d: ImageDraw.ImageDraw, s: int) -> None:
@@ -603,7 +603,7 @@ def _frog(d: ImageDraw.ImageDraw, s: int) -> None:
     _circle(d, s * 0.25, s * 0.23, s * 0.15)
     _circle(d, s * 0.75, s * 0.23, s * 0.15)
     _ellipse(d, (s * 0.06, s * 0.26, s * 0.94, s * 0.92))
-    _ellipse(d, (s * 0.25, s * 0.38, s * 0.75, s * 0.78), 0)
+    _ellipse(d, (s * 0.38, s * 0.52, s * 0.62, s * 0.66), 0)
     _circle(d, s * 0.25, s * 0.23, s * 0.045, 0)
     _circle(d, s * 0.75, s * 0.23, s * 0.045, 0)
     d.arc((s * 0.32, s * 0.5, s * 0.68, s * 0.82), 20, 160, fill=0, width=max(2, round(s * 0.025)))

@@ -18,7 +18,7 @@ from .colors import (
     mix,
     parse_color,
 )
-from .core import ALIGNMENT_TYPES, FINDER_TYPES, QR, make_qr
+from .core import ALIGNMENT_TYPES, FINDER_TYPES, QR, TIMING_TYPES, make_qr
 from .eyes import alignment_sprite, eye_keys, eye_overlay_sprite, eye_sprite
 from .logo import dilate_alpha, mean_luminance, monogram_image, outline
 from .masks import SHAPE_CENTERS, SHAPES, shape_mask, shape_name
@@ -202,6 +202,100 @@ def _safe_in_mask(mask: Image.Image, qr: QR, cell: float, x0: int, y0: int) -> t
 
 def silhouette_safe(shape: str, qr: QR, canvas: int, cell: float, x0: int, y0: int) -> tuple[bool, float, float]:
     return _safe_in_mask(shape_mask(shape, canvas, ss=2), qr, cell, x0, y0)
+
+
+FIGURE_MODULE_COVERAGE = 0.55
+FIGURE_DATA_COVERAGE_MIN = 0.90
+FIGURE_TIMING_COVERAGE_MIN = 0.90
+_FIGURE_FIT_CACHE: dict[tuple[str, int, int], tuple[float, float, float, Image.Image, tuple[tuple[float, float, float, float], ...]] | None] = {}
+
+
+def _figure_coverage_grid(clip: Image.Image, qr: QR, x0: float, y0: float, side: float) -> Image.Image:
+    box = (round(x0), round(y0), round(x0 + side), round(y0 + side))
+    crop = clip.crop(box)
+    return crop.resize((qr.size, qr.size), Image.Resampling.BOX)
+
+
+def _figure_fit(
+    shape: str, qr: QR
+) -> tuple[float, float, float, Image.Image, tuple[tuple[float, float, float, float], ...]] | None:
+    """Place the QR square over the shape bbox so the modules themselves form the figure.
+
+    Returns (side, cx, cy, coverage, pads) as canvas fractions, or None when no
+    placement keeps enough data modules inside the shape (caller falls back to frame).
+    Pads are rounded rects under the three finder patterns; they always fit, so
+    finders are guaranteed and become part of the silhouette.
+    """
+    key = (shape, qr.size, qr.border)
+    if key in _FIGURE_FIT_CACHE:
+        return _FIGURE_FIT_CACHE[key]
+    probe_size = 384
+    probe = shape_mask(shape, probe_size, ss=2)
+    bbox = probe.getbbox()
+    result = None
+    if bbox is not None:
+        bx0, by0, bx1, by1 = bbox
+        center = SHAPE_CENTERS.get(shape)
+        if center is None:
+            center = ((bx0 + bx1) / 2 / probe_size, (by0 + by1) / 2 / probe_size)
+        cx, cy = center[0] * probe_size, center[1] * probe_size
+        base_side = min(bx1 - bx0, by1 - by0) * 0.96
+        dark = [
+            (x, y)
+            for x, y in qr.dark_modules()
+            if qr.module_type(x, y) not in FINDER_TYPES and qr.module_type(x, y) not in ALIGNMENT_TYPES
+        ]
+        timing = [(x, y) for x, y in dark if qr.module_type(x, y) in TIMING_TYPES]
+        for step in range(9):
+            scale = 1.0 - step * 0.05
+            side = base_side * scale
+            if side < probe_size * 0.3:
+                break
+            cell = side / qr.size
+            x0, y0 = cx - side / 2, cy - side / 2
+            clip = probe.copy()
+            draw = ImageDraw.Draw(clip)
+            pads = []
+            for fx, fy in qr.finder_regions():
+                pad = (x0 + (fx - 1) * cell, y0 + (fy - 1) * cell, x0 + (fx + 9) * cell, y0 + (fy + 9) * cell)
+                pads.append(pad)
+                draw.rounded_rectangle(pad, radius=cell * 1.5, fill=255)
+            grid = _figure_coverage_grid(clip, qr, x0, y0, side)
+            pixels = grid.load()
+            inside = sum(1 for x, y in dark if pixels[x, y] / 255 >= FIGURE_MODULE_COVERAGE)
+            data_cov = inside / len(dark) if dark else 1.0
+            timing_inside = sum(1 for x, y in timing if pixels[x, y] / 255 >= FIGURE_MODULE_COVERAGE)
+            timing_cov = timing_inside / len(timing) if timing else 1.0
+            blocks: dict[tuple[int, int], list[int]] = {}
+            for x, y in dark:
+                bx = min(2, x * 3 // qr.size)
+                by = min(2, y * 3 // qr.size)
+                slot = blocks.setdefault((bx, by), [0, 0])
+                slot[1] += 1
+                if pixels[x, y] / 255 >= FIGURE_MODULE_COVERAGE:
+                    slot[0] += 1
+            min_block_cov = min((hit / total for hit, total in blocks.values() if total), default=1.0)
+            if (
+                data_cov >= FIGURE_DATA_COVERAGE_MIN
+                and timing_cov >= FIGURE_TIMING_COVERAGE_MIN
+                and min_block_cov >= 0.5
+            ):
+                result = (
+                    side / probe_size,
+                    cx / probe_size,
+                    cy / probe_size,
+                    grid,
+                    tuple((px0 / probe_size, py0 / probe_size, px1 / probe_size, py1 / probe_size) for px0, py0, px1, py1 in pads),
+                )
+                break
+    _FIGURE_FIT_CACHE[key] = result
+    return result
+
+
+def _module_in_figure(grid: Image.Image | None, x: int, y: int) -> bool:
+    if grid is None:
+        return True
+    return grid.getpixel((x, y)) / 255 >= FIGURE_MODULE_COVERAGE
 
 
 def _draw_shape_decor(canvas: Image.Image, shape: str, size: int, accent: C.RGBA, mask: Image.Image) -> None:
@@ -392,6 +486,9 @@ def render(options: RenderOptions) -> RenderResult:
     ss = 2 if S <= 1024 else 1
     W = S * ss
     p_scale, center = _fit_plate(opts.shape) if (frame or silhouette) else (0.92, (0.5, 0.5))
+    figure_grid: Image.Image | None = None
+    figure_pads: list[tuple[float, float, float, float]] = []
+    figure_failed = False
     if photo_mode:
         card = W * opts.photo_card
         cell = max(2, int((card * 0.86) // n))
@@ -416,12 +513,22 @@ def render(options: RenderOptions) -> RenderResult:
         qr_y0 = round(cy - qr_px / 2)
         plate_box = (cx - plate_px / 2, cy - plate_px / 2, cx + plate_px / 2, cy + plate_px / 2)
     elif silhouette:
-        target = p_scale * W * 0.86
-        cell = max(2, int(target // n))
-        qr_px = cell * n
-        cx, cy = center[0] * W, center[1] * W
-        qr_x0 = round(cx - qr_px / 2)
-        qr_y0 = round(cy - qr_px / 2)
+        fit = _figure_fit(opts.shape, qr)
+        if fit is None:
+            figure_failed = True
+            target = p_scale * W * 0.86
+            cell = max(2, int(target // n))
+            qr_px = cell * n
+            cx, cy = center[0] * W, center[1] * W
+            qr_x0 = round(cx - qr_px / 2)
+            qr_y0 = round(cy - qr_px / 2)
+        else:
+            side_frac, cx_frac, cy_frac, figure_grid, pads_frac = fit
+            cell = max(2, int((side_frac * W) // n))
+            qr_px = cell * n
+            qr_x0 = round(cx_frac * W - qr_px / 2)
+            qr_y0 = round(cy_frac * W - qr_px / 2)
+            figure_pads = [(a * W, b * W, c * W, d * W) for a, b, c, d in pads_frac]
         plate_px = qr_px
         plate_box = (qr_x0, qr_y0, qr_x0 + qr_px, qr_y0 + qr_px)
     else:
@@ -432,28 +539,28 @@ def render(options: RenderOptions) -> RenderResult:
         plate_px = qr_px
         plate_box = (qr_x0, qr_y0, qr_x0 + qr_px, qr_y0 + qr_px)
 
-    if silhouette:
-        safe, finder_cov, data_cov = silhouette_safe(opts.shape, qr, W, cell, qr_x0, qr_y0)
-        if not safe:
-            warn(
-                f"Силуэт «{shape_name(opts.shape)}» режет finder-узоры ({finder_cov:.0%}) или данные ({data_cov:.0%}) — использую безопасную рамку.",
-                "silhouette_cut",
-                shape=opts.shape,
-                finder=finder_cov,
-                data=data_cov,
-            )
-            silhouette = False
-            frame = True
-            fallback = True
-            p_scale, center = _fit_plate(opts.shape)
-            plate_target = p_scale * W
-            cell = max(2, int((plate_target * 0.86) // n))
-            qr_px = cell * n
-            plate_px = qr_px / 0.86
-            cx, cy = center[0] * W, center[1] * W
-            qr_x0 = round(cx - qr_px / 2)
-            qr_y0 = round(cy - qr_px / 2)
-            plate_box = (cx - plate_px / 2, cy - plate_px / 2, cx + plate_px / 2, cy + plate_px / 2)
+    if silhouette and figure_failed:
+        _, finder_cov, data_cov = silhouette_safe(opts.shape, qr, W, cell, qr_x0, qr_y0)
+        warn(
+            f"Силуэт «{shape_name(opts.shape)}» режет finder-узоры ({finder_cov:.0%}) или данные ({data_cov:.0%}) — использую безопасную рамку.",
+            "silhouette_cut",
+            shape=opts.shape,
+            finder=finder_cov,
+            data=data_cov,
+        )
+        silhouette = False
+        frame = True
+        fallback = True
+        figure_grid = None
+        p_scale, center = _fit_plate(opts.shape)
+        plate_target = p_scale * W
+        cell = max(2, int((plate_target * 0.86) // n))
+        qr_px = cell * n
+        plate_px = qr_px / 0.86
+        cx, cy = center[0] * W, center[1] * W
+        qr_x0 = round(cx - qr_px / 2)
+        qr_y0 = round(cy - qr_px / 2)
+        plate_box = (cx - plate_px / 2, cy - plate_px / 2, cx + plate_px / 2, cy + plate_px / 2)
 
     if opts.module_style not in MODULE_STYLES:
         warn(f"Неизвестный стиль модулей «{opts.module_style}», использую rounded.", "unknown_module", style=opts.module_style)
@@ -522,22 +629,14 @@ def render(options: RenderOptions) -> RenderResult:
         canvas.alpha_composite(plate)
     elif silhouette:
         mask = shape_mask(opts.shape, W, ss=2)
+        if figure_pads:
+            pad_draw = ImageDraw.Draw(mask)
+            for pad in figure_pads:
+                pad_draw.rounded_rectangle(pad, radius=cell * 1.5, fill=255)
         if opts.shadow and not opts.transparent:
             canvas.alpha_composite(_shadow_layer(W, mask, alpha=76, blur=max(2, W // 90), offset=(0, max(2, W // 120))))
         silhouette_fill = mix(parse_color(qr_bg), _spec_colors(shape_spec)[0], 0.07)
         canvas.paste(color_image(W, silhouette_fill), (0, 0), mask)
-        rim_width = max(4, W // 220)
-        if rim_width % 2 == 0:
-            rim_width += 1
-        rim = ImageChops.subtract(mask, mask.filter(ImageFilter.MinFilter(rim_width)))
-        if rim.getbbox():
-            rim_layer = Image.new("RGBA", (W, W), _spec_colors(shape_spec)[0][:3] + (235,))
-            rim_layer.putalpha(rim)
-            canvas.alpha_composite(rim_layer)
-        decor = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-        _draw_shape_decor(decor, opts.shape, W, parse_color(pal.shape_accent or shape_spec), mask)
-        decor.putalpha(ImageChops.multiply(decor.getchannel("A"), mask))
-        canvas.alpha_composite(decor)
     else:
         mask = None
 
@@ -561,6 +660,8 @@ def render(options: RenderOptions) -> RenderResult:
         mt = qr.module_type(x, y)
         if mt in FINDER_TYPES or mt in ALIGNMENT_TYPES:
             continue
+        if silhouette and not _module_in_figure(figure_grid, x, y):
+            continue
         style = opts.module_style
         if style == "wave":
             variant = (x + y) % 4
@@ -583,11 +684,13 @@ def render(options: RenderOptions) -> RenderResult:
             mt = qr.module_type(x, y)
             if mt in FINDER_TYPES or mt in ALIGNMENT_TYPES:
                 continue
+            if silhouette and not _module_in_figure(figure_grid, x, y):
+                continue
             cx = qr_x0 + x * cell + cell // 2
             cy = qr_y0 + y * cell + cell // 2
             for dx, dy in ((1, 0), (0, 1)):
                 nx, ny = x + dx, y + dy
-                if qr.is_dark(nx, ny) and qr.module_type(nx, ny) not in FINDER_TYPES and qr.module_type(nx, ny) not in ALIGNMENT_TYPES:
+                if qr.is_dark(nx, ny) and qr.module_type(nx, ny) not in FINDER_TYPES and qr.module_type(nx, ny) not in ALIGNMENT_TYPES and _module_in_figure(figure_grid, nx, ny):
                     nx_c = qr_x0 + nx * cell + cell // 2
                     ny_c = qr_y0 + ny * cell + cell // 2
                     if dx:
@@ -600,6 +703,8 @@ def render(options: RenderOptions) -> RenderResult:
         if overlay is not None:
             eyes_overlay.paste(overlay, (qr_x0 + fx * cell, qr_y0 + fy * cell))
     for ax, ay in qr.alignment_regions():
+        if silhouette and not _module_in_figure(figure_grid, ax + 2, ay + 2):
+            continue
         align.paste(alignment_sprite(cell), (qr_x0 + ax * cell, qr_y0 + ay * cell))
 
     knockout_mask = None
@@ -615,10 +720,8 @@ def render(options: RenderOptions) -> RenderResult:
         eyes = ImageChops.multiply(eyes, inv)
         align = ImageChops.multiply(align, inv)
 
-    if silhouette and mask is not None:
-        body = ImageChops.multiply(body, mask)
-        eyes = ImageChops.multiply(eyes, mask)
-        align = ImageChops.multiply(align, mask)
+    # Silhouette mode: body/alignment are already filtered per-module by the
+    # coverage grid; eyes stay unclipped (finder pads guarantee their ground).
 
     if opts.logo is not None and opts.logo_mode == "texture":
         texture = _texture_fill(opts.logo, W, qr_fg, qr_bg)
@@ -752,6 +855,8 @@ def render_svg(options: RenderOptions) -> str:
     bg_paint, bg_def = _svg_paint(qr_bg_spec, "bg")
     _, shape_def = _svg_paint(shape_spec, "shape")
     outer_paint, outer_def = _svg_paint(outer_spec, "outer")
+    svg_figure_grid: Image.Image | None = None
+    svg_pads: list[tuple[float, float, float, float]] = []
     if photo_mode:
         card = S * opts.photo_card
         cell = card * 0.86 / n
@@ -766,16 +871,21 @@ def render_svg(options: RenderOptions) -> str:
         qy = card_y0 + (card - qr_px) / 2
         plate = None
     elif silhouette:
-        scale, center = _fit_plate(opts.shape)
-        cx, cy = center[0] * S, center[1] * S
-        area = scale * S * 0.86
-        qx = cx - area / 2
-        qy = cy - area / 2
-        cell = area / n
-        safe, _, _ = silhouette_safe(opts.shape, qr, S, cell, round(qx), round(qy))
-        if not safe:
+        fit = _figure_fit(opts.shape, qr)
+        svg_figure_grid = None
+        svg_pads: list[tuple[float, float, float, float]] = []
+        if fit is None:
             silhouette = False
             frame = True
+            cell = S / n
+            qx = qy = 0.0
+        else:
+            side_frac, cx_frac, cy_frac, svg_figure_grid, pads_frac = fit
+            area = side_frac * S
+            qx = cx_frac * S - area / 2
+            qy = cy_frac * S - area / 2
+            cell = area / n
+            svg_pads = [(a * S, b * S, c * S, d * S) for a, b, c, d in pads_frac]
         plate = None
     if photo_mode:
         pass
@@ -815,14 +925,10 @@ def render_svg(options: RenderOptions) -> str:
         shape_image = _svg_shape_image(opts.shape, shape_fill if shape_fill is not None else shape_spec, 1024)
         parts.append(f'<image href="data:image/png;base64,{shape_image}" x="0" y="0" width="{S}" height="{S}"/>')
     if silhouette:
-        rim_mask = shape_mask(opts.shape, 1024, ss=2)
-        rim = ImageChops.subtract(rim_mask, rim_mask.filter(ImageFilter.MinFilter(7)))
-        rim_image = color_image(1024, shape_spec)
-        rim_image.putalpha(rim)
-        parts.append(f'<image href="data:image/png;base64,{_embedded_png(rim_image)}" x="0" y="0" width="{S}" height="{S}"/>')
-        mask_image = _embedded_png(shape_mask(opts.shape, 1024, ss=2).convert("L"))
-        parts.append(f'<mask id="shapeClip"><image href="data:image/png;base64,{mask_image}" x="0" y="0" width="{S}" height="{S}"/></mask>')
-        parts.append('<g mask="url(#shapeClip)">')
+        for px0, py0, px1, py1 in svg_pads:
+            parts.append(
+                f'<rect x="{px0:.2f}" y="{py0:.2f}" width="{px1 - px0:.2f}" height="{py1 - py0:.2f}" rx="{cell * 1.5:.2f}" fill="{_svg_color(shape_fill)}"/>'
+            )
     if plate is not None and frame:
         box = (cx - plate / 2, cy - plate / 2, cx + plate / 2, cy + plate / 2)
         parts.append(
@@ -835,6 +941,8 @@ def render_svg(options: RenderOptions) -> str:
             if not qr.is_dark(x, y):
                 continue
             if qr.module_type(x, y) in FINDER_TYPES or qr.module_type(x, y) in ALIGNMENT_TYPES:
+                continue
+            if silhouette and not _module_in_figure(svg_figure_grid, x, y):
                 continue
             px = qx + x * cell
             py = qy + y * cell
@@ -860,13 +968,13 @@ def render_svg(options: RenderOptions) -> str:
         parts.append(f'<rect x="{px + cell:.2f}" y="{py + cell:.2f}" width="{cell * 5:.2f}" height="{cell * 5:.2f}" fill="{effective_bg}"/>')
         parts.append(f'<rect x="{px + cell * 2:.2f}" y="{py + cell * 2:.2f}" width="{cell * 3:.2f}" height="{cell * 3:.2f}" fill="{fg_paint}"/>')
     for ax, ay in qr.alignment_regions():
+        if silhouette and not _module_in_figure(svg_figure_grid, ax + 2, ay + 2):
+            continue
         px = qx + ax * cell
         py = qy + ay * cell
         parts.append(f'<rect x="{px:.2f}" y="{py:.2f}" width="{cell * 5:.2f}" height="{cell * 5:.2f}" fill="{fg_paint}"/>')
-        parts.append(f'<rect x="{px + cell:.2f}" y="{py + cell:.2f}" width="{cell * 3:.2f}" height="{cell * 3:.2f}" fill="{effective_bg}"/>')
+        parts.append(f'<rect x="{px + cell:.2f}" y="{py + cell:.2f}" width="{cell * 5:.2f}" height="{cell * 5:.2f}" fill="{effective_bg}"/>')
         parts.append(f'<rect x="{px + cell * 2:.2f}" y="{py + cell * 2:.2f}" width="{cell:.2f}" height="{cell:.2f}" fill="{fg_paint}"/>')
-    if silhouette:
-        parts.append("</g>")
     logo = opts.logo
     if logo is not None and opts.logo_mode in {"plate", "corner", "knockout", "badge"}:
         logo_size = max(24, int(cell * n * opts.logo_size))
